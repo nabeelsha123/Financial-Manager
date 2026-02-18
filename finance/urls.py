@@ -10,4 +10,5 @@ urlpatterns = [
     path('transactions/', views.transactions, name='transactions'),
     path('delete/<int:id>/', views.delete_transaction, name='delete_transaction'),
     path('set-budget/', views.set_budget, name='set_budget'),
+   
 ]

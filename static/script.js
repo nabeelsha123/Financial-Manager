@@ -1,92 +1,23 @@
-// Original auto-hide alerts
-document.addEventListener('DOMContentLoaded', function() {
-    const alerts = document.querySelectorAll('.alert');
-    alerts.forEach(function(alert) {
-        setTimeout(function() { 
-            alert.style.transition = 'opacity 0.5s';
-            alert.style.opacity = '0';
-            setTimeout(function() {
-                alert.remove();
-            }, 500);
-        }, 5000);
-    });
+// ========== CHATBOT FUNCTIONS ==========
+// These must be defined at the top so they're available immediately
 
-    // Add fade-in animation
-    const main = document.querySelector('main');
-    if (main) main.classList.add('fade-in');
-
-    // Format currency inputs
-    const currencyInputs = document.querySelectorAll('input[type="number"]');
-    currencyInputs.forEach(function(input) {
-        input.addEventListener('blur', function() {
-            if (this.value) {
-                this.value = parseFloat(this.value).toFixed(2);
-            }
-        });
-    });
-
-    // Set default date if not provided
-    const dateInputs = document.querySelectorAll('input[type="date"]');
-    dateInputs.forEach(function(input) {
-        if (!input.value) {
-            const today = new Date().toISOString().split('T')[0];
-            input.value = today;
-        }
-    });
-});
-
-function formatCurrency(amount) {
-    return new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: 'USD'
-    }).format(amount);
-}
-
-// ============ CHATBOT CODE STARTS HERE ============
-
-let chatbotOpen = false;
-let userName = '';
-
-// Toggle chatbot
+// Toggle chatbot open/close
 function toggleChatbot() {
+    console.log("Chatbot button clicked");
     const container = document.getElementById('chatbotContainer');
     const btn = document.querySelector('.chatbot-btn');
     
-    chatbotOpen = !chatbotOpen;
-    
-    if (chatbotOpen) {
-        container.classList.add('active');
-        btn.style.display = 'none';
-        
-        // Show welcome message if first time
-        if (!localStorage.getItem('chatbotVisited')) {
-            setTimeout(() => {
-                addBotMessage("👋 I notice you're new here! Would you like a quick tour of the website?");
-            }, 1000);
-            localStorage.setItem('chatbotVisited', 'true');
-        }
-    } else {
-        container.classList.remove('active');
-        btn.style.display = 'flex';
+    if (!container) {
+        console.log("Chatbot container not found!");
+        return;
     }
-}
-
-// Send message
-function sendMessage() {
-    const input = document.getElementById('chatbotInput');
-    const message = input.value.trim();
     
-    if (message) {
-        addUserMessage(message);
-        input.value = '';
-        showTypingIndicator();
-        
-        // Process message and respond
-        setTimeout(() => {
-            removeTypingIndicator();
-            const response = getBotResponse(message);
-            addBotMessage(response);
-        }, 1500);
+    if (container.classList.contains('active')) {
+        container.classList.remove('active');
+        if (btn) btn.style.display = 'flex';
+    } else {
+        container.classList.add('active');
+        if (btn) btn.style.display = 'none';
     }
 }
 
@@ -97,22 +28,47 @@ function handleKeyPress(event) {
     }
 }
 
-// Add user message
+// Send message
+function sendMessage() {
+    const input = document.getElementById('chatbotInput');
+    if (!input) return;
+    
+    const message = input.value.trim();
+    
+    if (message) {
+        addUserMessage(message);
+        input.value = '';
+        showTypingIndicator();
+        
+        // Simulate bot thinking
+        setTimeout(() => {
+            removeTypingIndicator();
+            const response = getBotResponse(message);
+            addBotMessage(response);
+        }, 1000);
+    }
+}
+
+// Add user message to chat
 function addUserMessage(message) {
     const messagesDiv = document.getElementById('chatbotMessages');
+    if (!messagesDiv) return;
+    
     const messageDiv = document.createElement('div');
     messageDiv.className = 'message user-message';
-    messageDiv.innerHTML = `<div class="message-content">${message}</div>`;
+    messageDiv.innerHTML = `<div class="message-content">${escapeHtml(message)}</div>`;
     messagesDiv.appendChild(messageDiv);
     scrollToBottom();
 }
 
-// Add bot message
+// Add bot message to chat
 function addBotMessage(message) {
     const messagesDiv = document.getElementById('chatbotMessages');
+    if (!messagesDiv) return;
+    
     const messageDiv = document.createElement('div');
     messageDiv.className = 'message bot-message';
-    messageDiv.innerHTML = `<div class="message-content">${message}</div>`;
+    messageDiv.innerHTML = `<div class="message-content">${escapeHtml(message)}</div>`;
     messagesDiv.appendChild(messageDiv);
     scrollToBottom();
 }
@@ -120,6 +76,12 @@ function addBotMessage(message) {
 // Show typing indicator
 function showTypingIndicator() {
     const messagesDiv = document.getElementById('chatbotMessages');
+    if (!messagesDiv) return;
+    
+    // Remove existing typing indicator
+    const existing = document.getElementById('typingIndicator');
+    if (existing) existing.remove();
+    
     const indicator = document.createElement('div');
     indicator.className = 'message bot-message';
     indicator.id = 'typingIndicator';
@@ -142,10 +104,12 @@ function removeTypingIndicator() {
     }
 }
 
-// Scroll to bottom
+// Scroll chat to bottom
 function scrollToBottom() {
     const messagesDiv = document.getElementById('chatbotMessages');
-    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    if (messagesDiv) {
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
 }
 
 // Ask quick question
@@ -160,240 +124,282 @@ function askQuestion(question) {
     }, 1000);
 }
 
-// Get bot response based on user message
+// Escape HTML to prevent XSS
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// ===== MAIN BOT RESPONSE FUNCTION =====
 function getBotResponse(message) {
     const lowerMessage = message.toLowerCase();
     
-    // Greetings
-    if (lowerMessage.includes('hi') || lowerMessage.includes('hello') || lowerMessage.includes('hey')) {
-        return getGreetingResponse();
+    // ===== BUDGET ALERT QUERIES =====
+    if (lowerMessage.includes('budget alert') || lowerMessage.includes('show alerts') || lowerMessage.includes('over budget')) {
+        const overlimit = document.querySelectorAll('.badge.bg-danger').length;
+        const warning = document.querySelectorAll('.badge.bg-warning').length;
+        
+        if (overlimit > 0 || warning > 0) {
+            let response = "📊 **Current Budget Status:**\n\n";
+            
+            if (overlimit > 0) {
+                response += `🔴 **Over Budget (${overlimit}):**\n`;
+                document.querySelectorAll('.budget-item').forEach(item => {
+                    if (item.querySelector('.badge.bg-danger')) {
+                        const text = item.textContent;
+                        const match = text.match(/\$(\d+\.?\d*)\s*\/\s*\$(\d+\.?\d*)/);
+                        if (match) {
+                            const spent = parseFloat(match[1]);
+                            const budget = parseFloat(match[2]);
+                            const category = item.querySelector('strong')?.textContent || 'Unknown';
+                            response += `• ${category}: $${spent.toFixed(2)} / $${budget.toFixed(2)} (Over by $${(spent - budget).toFixed(2)})\n`;
+                        }
+                    }
+                });
+                response += "\n";
+            }
+            
+            if (warning > 0) {
+                response += `🟡 **Near Limit (${warning}):**\n`;
+                document.querySelectorAll('.budget-item').forEach(item => {
+                    if (item.querySelector('.badge.bg-warning')) {
+                        const text = item.textContent;
+                        const match = text.match(/\$(\d+\.?\d*)\s*\/\s*\$(\d+\.?\d*)/);
+                        if (match) {
+                            const spent = parseFloat(match[1]);
+                            const budget = parseFloat(match[2]);
+                            const category = item.querySelector('strong')?.textContent || 'Unknown';
+                            const remaining = budget - spent;
+                            response += `• ${category}: $${spent.toFixed(2)} / $${budget.toFixed(2)} ($${remaining.toFixed(2)} left)\n`;
+                        }
+                    }
+                });
+            }
+            
+            return response;
+        } else {
+            return "✅ Good news! All your budgets are on track. No alerts at the moment!";
+        }
     }
     
-    // Add transaction related
+    // ===== INCOME VS EXPENSE =====
+    if (lowerMessage.includes('income vs expense') || lowerMessage.includes('spending summary')) {
+        const totalIncome = document.querySelector('.bg-success h3')?.textContent || '$0';
+        const totalExpense = document.querySelector('.bg-danger h3')?.textContent || '$0';
+        const balance = document.querySelector('.bg-info h3')?.textContent || '$0';
+        
+        return `📈 **Current Month Summary:**\n\n💰 Income: ${totalIncome}\n💸 Expenses: ${totalExpense}\n💵 Balance: ${balance}\n\n${
+            parseFloat(balance.replace('$', '')) > 0 ? 
+            '🎯 You\'re saving money! Great job!' : 
+            '⚠️ You\'re spending more than you earn. Check your budgets!'
+        }`;
+    }
+    
+    // ===== SAVING TIPS =====
+    if (lowerMessage.includes('save money') || lowerMessage.includes('saving tips') || lowerMessage.includes('how to save')) {
+        const tips = [
+            "💰 **50/30/20 Rule:** Spend 50% on needs, 30% on wants, save 20%",
+            "📱 **Track Everything:** Small expenses add up! That daily coffee is $100/month",
+            "🍱 **Meal Prep:** Eating out is expensive. Cook at home to save",
+            "🛒 **Shopping List:** Always shop with a list to avoid impulse buys",
+            "💡 **Energy Saving:** Turn off lights and unplug devices to save on bills",
+            "🚗 **Carpool:** Share rides to save on fuel and maintenance",
+            "🎯 **Set Goals:** Having specific savings goals makes it easier to save",
+            "📊 **Review Subscriptions:** Cancel unused subscriptions and memberships"
+        ];
+        return tips[Math.floor(Math.random() * tips.length)] + "\n\nWant more specific tips? Ask about food, shopping, or bills!";
+    }
+    
+    // ===== CATEGORY SPECIFIC TIPS =====
+    if (lowerMessage.includes('food tip') || lowerMessage.includes('grocery')) {
+        return "🍎 **Food Saving Tips:**\n\n• Plan meals weekly\n• Use grocery lists\n• Buy in bulk for staples\n• Cook at home\n• Pack lunch for work\n• Use cashback apps\n• Avoid shopping when hungry!";
+    }
+    
+    if (lowerMessage.includes('shopping tip')) {
+        return "🛍️ **Shopping Saving Tips:**\n\n• Wait 24h before big purchases\n• Use price comparison apps\n• Shop during sales\n• Use cashback websites\n• Buy second-hand when possible\n• Unsubscribe from promotional emails";
+    }
+    
+    if (lowerMessage.includes('bill tip') || lowerMessage.includes('utility')) {
+        return "💡 **Bill Saving Tips:**\n\n• Compare providers yearly\n• Set up automatic payments\n• Use energy-efficient appliances\n• Turn off standby devices\n• Insulate your home\n• Use LED bulbs\n• Check for government rebates";
+    }
+    
+    // ===== BUDGET EXPLANATION =====
+    if (lowerMessage.includes('how budget work') || lowerMessage.includes('budget system')) {
+        return "📊 **How Budgets Work:**\n\n• Set monthly limits for each category\n• We track your EXPENSES only\n• 🟢 Green = Under 80% (good)\n• 🟡 Yellow = 80-100% (warning)\n• 🔴 Red = Over 100% (alert)\n\nYou'll get instant alerts when you reach 80% and 100%!";
+    }
+    
+    // ===== TRANSACTION HELP =====
+    if (lowerMessage.includes('income vs expense difference')) {
+        return "💰 **Income** = Money coming in (salary, gifts, etc.)\n💸 **Expense** = Money going out (food, rent, etc.)\n\n⚠️ **IMPORTANT:** Budgets only track EXPENSES! Income doesn't affect your budget limits.";
+    }
+    
+    // ===== QUICK STATS =====
+    if (lowerMessage.includes('my stats') || lowerMessage.includes('show stats')) {
+        const income = document.querySelector('.bg-success h3')?.textContent || '$0';
+        const expense = document.querySelector('.bg-danger h3')?.textContent || '$0';
+        const budgetCount = document.querySelectorAll('.budget-item').length;
+        
+        return `📊 **Your Quick Stats:**\n\n• Income: ${income}\n• Expenses: ${expense}\n• Active Budgets: ${budgetCount}\n• Page: ${window.location.pathname === '/dashboard/' ? 'Dashboard' : 'Transactions'}`;
+    }
+    
+    // ===== COMMON QUESTIONS =====
+    if (lowerMessage.includes('hello') || lowerMessage.includes('hi')) {
+        const hour = new Date().getHours();
+        const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+        return `${greeting}! 👋 I'm your Finance Assistant. How can I help you today?`;
+    }
+    
+    if (lowerMessage.includes('help')) {
+        return "I can help you with:\n• Adding transactions\n• Setting budgets\n• Budget alerts\n• Saving tips\n• Understanding your dashboard\n\nWhat would you like to know?";
+    }
+    
+    if (lowerMessage.includes('feature')) {
+        return "✨ **Features:**\n\n• Track income/expenses\n• Monthly budgets with alerts\n• Visual progress bars\n• Transaction history\n• Financial tips\n• Budget notifications\n\nAll your data is private and secure!";
+    }
+    
+    if (lowerMessage.includes('start')) {
+        return "🚀 **Getting Started:**\n\n1. Add your income\n2. Set monthly budgets\n3. Track expenses\n4. Get alerts when near limits\n5. Review and save!\n\nStart by clicking 'Add Transaction'!";
+    }
+    
+    if (lowerMessage.includes('privacy')) {
+        return "🔒 **Privacy:**\n\n• Your data is private\n• Password protected\n• Only you can see your finances\n• Secure Django authentication\n• No data sharing";
+    }
+    
+    // ===== ADD TRANSACTION HELP =====
     if (lowerMessage.includes('add transaction') || lowerMessage.includes('how to add')) {
-        return getAddTransactionHelp();
+        return `📝 **How to Add a Transaction:**
+
+1. Click "Transactions" in the menu
+2. Click "Add Transaction" button
+3. Choose type (💰 Income or 💸 Expense)
+4. Select category
+5. Enter amount
+6. Add description
+7. Pick date
+8. Click "Add"
+
+💡 **Pro Tip:** Add expenses immediately after spending to track budgets accurately!`;
     }
     
-    // Budget related
+    // ===== BUDGET HELP =====
     if (lowerMessage.includes('budget') || lowerMessage.includes('set budget')) {
-        return getBudgetHelp();
+        return `💰 **Setting a Budget:**
+
+1. Go to Dashboard
+2. Click "Set Budget"
+3. Choose category
+4. Enter monthly limit
+5. Click "Save"
+
+📊 **Alert Levels:**
+• 🟢 Under 80% - All good
+• 🟡 80-100% - Warning!
+• 🔴 Over 100% - Alert!
+
+You'll get instant notifications when reaching these limits!`;
     }
     
-    // Dashboard related
-    if (lowerMessage.includes('dashboard') || lowerMessage.includes('see my')) {
-        return getDashboardHelp();
+    // ===== DASHBOARD HELP =====
+    if (lowerMessage.includes('dashboard')) {
+        return `📊 **Dashboard Features:**
+
+• **Top Cards:** Income, Expenses, Balance
+• **Budget Alerts:** Red/Yellow warnings at top
+• **Recent Transactions:** Last 5 entries
+• **Budget Progress:** Visual bars with colors
+• **Quick Actions:** Set budgets, add transactions
+
+The colors tell you instantly if you're on track!`;
     }
     
-    // Income/Expense related
-    if (lowerMessage.includes('income') || lowerMessage.includes('expense')) {
-        return getIncomeExpenseHelp();
-    }
-    
-    // Financial tips
-    if (lowerMessage.includes('tip') || lowerMessage.includes('advice') || lowerMessage.includes('save money')) {
-        return getFinancialTips();
-    }
-    
-    // Account related
-    if (lowerMessage.includes('account') || lowerMessage.includes('profile') || lowerMessage.includes('login')) {
-        return getAccountHelp();
-    }
-    
-    // Category related
-    if (lowerMessage.includes('category') || lowerMessage.includes('categor')) {
-        return getCategoryHelp();
-    }
-    
-    // Website tour
-    if (lowerMessage.includes('tour') || lowerMessage.includes('how to use') || lowerMessage.includes('help')) {
-        return getWebsiteTour();
-    }
-    
-    // Features
-    if (lowerMessage.includes('feature') || lowerMessage.includes('can you do')) {
-        return getFeaturesList();
-    }
-    
-    // Thank you
+    // ===== THANK YOU =====
     if (lowerMessage.includes('thank')) {
         return "You're welcome! 😊 Feel free to ask if you need anything else!";
     }
     
-    // Goodbye
-    if (lowerMessage.includes('bye') || lowerMessage.includes('goodbye')) {
+    // ===== BYE =====
+    if (lowerMessage.includes('bye')) {
         return "Goodbye! 👋 Come back if you need more help!";
     }
     
-    // Default response
-    return getDefaultResponse();
+    // ===== DEFAULT RESPONSE =====
+    return "I'm here to help! Try asking about:\n\n" +
+           "💰 **Money:** 'income vs expense', 'saving tips'\n" +
+           "📊 **Budgets:** 'budget alerts', 'how budget work'\n" +
+           "📝 **Actions:** 'add transaction', 'set budget'\n" +
+           "❓ **Help:** 'features', 'start', 'privacy'\n\n" +
+           "Or click any quick question below! 😊";
 }
 
-// Response generators
-function getGreetingResponse() {
-    const hour = new Date().getHours();
-    let timeGreeting = '';
+// ========== ORIGINAL FUNCTIONS ==========
+
+// Format currency function
+function formatCurrency(amount) {
+    return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD'
+    }).format(amount);
+}
+
+// ========== DOCUMENT READY ==========
+document.addEventListener('DOMContentLoaded', function() {
+    console.log("✅ Page loaded - Chatbot ready");
     
-    if (hour < 12) timeGreeting = 'Good morning';
-    else if (hour < 18) timeGreeting = 'Good afternoon';
-    else timeGreeting = 'Good evening';
+    // Auto-hide non-critical messages
+    const alerts = document.querySelectorAll('.alert:not(.alert-danger):not(.alert-warning)');
+    alerts.forEach(function(alert) {
+        setTimeout(function() {
+            alert.style.transition = 'opacity 0.5s';
+            alert.style.opacity = '0';
+            setTimeout(function() {
+                if (alert.parentNode) {
+                    alert.remove();
+                }
+            }, 500);
+        }, 5000);
+    });
+
+    // Format currency inputs
+    const currencyInputs = document.querySelectorAll('input[type="number"][step="0.01"]');
+    currencyInputs.forEach(function(input) {
+        input.addEventListener('blur', function() {
+            if (this.value) {
+                this.value = parseFloat(this.value).toFixed(2);
+            }
+        });
+    });
+
+    // Set default date
+    const dateInputs = document.querySelectorAll('input[type="date"]');
+    dateInputs.forEach(function(input) {
+        if (!input.value) {
+            const today = new Date().toISOString().split('T')[0];
+            input.value = today;
+        }
+    });
     
-    return `${timeGreeting}! 👋 I'm your Finance Assistant. How can I help you today?`;
+    // Ensure chatbot button works
+    const chatbotBtn = document.querySelector('.chatbot-btn');
+    if (chatbotBtn) {
+        // Remove any existing onclick to avoid double-firing
+        chatbotBtn.onclick = null;
+        // Add new click listener
+        chatbotBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            toggleChatbot();
+        });
+    }
+});
+
+// Budget tooltip function (keep your existing code)
+function showBudgetTooltip(event, category, spent, budget) {
+    // Your existing tooltip code here
+    console.log("Tooltip for:", category, spent, budget);
 }
 
-function getAddTransactionHelp() {
-    return `📝 **How to Add a Transaction:**
-
-1. Click on "Transactions" in the navigation menu
-2. Click the "Add Transaction" button
-3. Fill in the form:
-   • Select type (Income/Expense)
-   • Choose a category
-   • Enter amount
-   • Add description
-   • Pick date
-4. Click "Add" to save
-
-💡 **Pro Tip:** You can add multiple transactions and filter them by type!`;
+// Highlight overlimit budgets (keep your existing code)
+function highlightOverlimitBudgets() {
+    // Your existing highlight code here
+    console.log("Highlighting overlimit budgets");
 }
-
-function getBudgetHelp() {
-    return `💰 **Setting a Budget:**
-
-1. Go to your Dashboard
-2. Click "Set Budget" button
-3. Choose a category (Food, Rent, etc.)
-4. Enter your monthly budget amount
-5. Click "Set Budget"
-
-📊 **Budget Tracking:**
-• Green bar = Under budget (good!)
-• Yellow bar = Near limit (warning)
-• Red bar = Over budget (overspent)
-
-The progress bar shows you how much you've spent vs your budget!`;
-}
-
-function getDashboardHelp() {
-    return `📊 **Your Dashboard Shows:**
-
-• **Summary Cards:** Total income, expenses, and balance for current month
-• **Recent Transactions:** Last 5 transactions you added
-• **Budget Progress:** How you're doing against monthly budgets
-• **Quick Actions:** Set new budgets, add transactions
-
-The dashboard updates in real-time as you add transactions!`;
-}
-
-function getIncomeExpenseHelp() {
-    return `💵 **Managing Income & Expenses:**
-
-• **Income:** Salary, freelance, investments, gifts, etc.
-• **Expenses:** Food, rent, shopping, transport, bills, etc.
-
-**On Transactions page, you can:**
-• Filter by income/expense
-• See totals for each type
-• Delete transactions if needed
-• View full history
-
-The colored badges (green for income, red for expense) help you quickly identify transaction types!`;
-}
-
-function getFinancialTips() {
-    const tips = [
-        "💡 **Tip 1:** Follow the 50/30/20 rule - 50% needs, 30% wants, 20% savings",
-        "💰 **Tip 2:** Track every expense, even small ones - they add up!",
-        "📊 **Tip 3:** Review your budget weekly to stay on track",
-        "🎯 **Tip 4:** Set specific savings goals (vacation, emergency fund, etc.)",
-        "📱 **Tip 5:** Add transactions immediately after spending",
-        "🏦 **Tip 6:** Try to save at least 20% of your income",
-        "📈 **Tip 7:** Look for patterns in your expenses to cut unnecessary costs",
-        "🎉 **Tip 8:** Reward yourself when you meet savings goals!"
-    ];
-    
-    return tips[Math.floor(Math.random() * tips.length)];
-}
-
-function getAccountHelp() {
-    return `👤 **Account Management:**
-
-• **Register:** New user? Click Register to create account
-• **Login:** Existing user? Use your username and password
-• **Logout:** Click Logout when done
-
-**Security Tips:**
-• Use a strong password
-• Don't share your login details
-• Logout on shared computers`;
-}
-
-function getCategoryHelp() {
-    return `📂 **Categories Available:**
-
-**Income:**
-• Salary
-• Freelance
-• Investment
-• Gift
-• Other
-
-**Expense:**
-• Food & Dining
-• Rent
-• Shopping
-• Transport
-• Entertainment
-• Bills
-• Healthcare
-• Education
-• Other
-
-You can categorize each transaction for better tracking!`;
-}
-
-function getWebsiteTour() {
-    return `🎓 **Website Tour:**
-
-**Pages:**
-1. **Home** - Welcome page with overview
-2. **Register/Login** - Create account or sign in
-3. **Dashboard** - Your financial overview
-4. **Transactions** - Add and view all transactions
-
-**Features:**
-• Add income/expense transactions
-• Set monthly budgets
-• Track spending with progress bars
-• Filter transactions by type
-• View recent activity
-
-**Need help with something specific? Just ask!** 😊`;
-}
-
-function getFeaturesList() {
-    return `✨ **What I Can Help With:**
-
-• Adding and managing transactions
-• Setting monthly budgets
-• Understanding your dashboard
-• Financial tips and advice
-• Account management
-• Category explanations
-• Website navigation
-• General questions
-
-**Just type your question and I'll help!** 🚀`;
-}
-
-function getDefaultResponse() {
-    const responses = [
-        "I'm not sure about that. Can you rephrase? Try asking about: transactions, budgets, dashboard, or financial tips!",
-        "Hmm, I don't understand. You can ask me how to add transactions, set budgets, or get financial advice!",
-        "I can help with website features! Try asking: 'How do I add a transaction?' or 'Show me financial tips'",
-        "Need help? Ask me about adding transactions, setting budgets, or using the dashboard!",
-        "I'm here to help! Try one of the quick questions below or type your question."
-    ];
-    
-    return responses[Math.floor(Math.random() * responses.length)];
-}
-
